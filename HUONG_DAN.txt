@@ -1,0 +1,4 @@
+Chay: python huan_luyen_muc_2_5.py
+Dat CSV cung thu muc voi ma nguon.
+Ket qua duoc ghi vao ket_qua/.
+Moi truong kiem chung: Python 3.13.5.
