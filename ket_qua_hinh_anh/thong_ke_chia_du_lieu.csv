@@ -1,0 +1,10 @@
+﻿Tap_du_lieu,Nhom,So_luong_anh
+train,Nhom_1_Tai_che,2164
+train,Nhom_2_Thuc_pham,288
+train,Nhom_3_Rac_khac,874
+val,Nhom_1_Tai_che,464
+val,Nhom_2_Thuc_pham,62
+val,Nhom_3_Rac_khac,187
+test,Nhom_1_Tai_che,464
+test,Nhom_2_Thuc_pham,61
+test,Nhom_3_Rac_khac,188

@@ -1,0 +1,9 @@
+dataset_images/
+dataset_split/
+dataset_split.zip
+__pycache__/
+.venv/
+venv/
+*.pyc
+.env
+.streamlit/secrets.toml

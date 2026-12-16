@@ -10,6 +10,22 @@ FEATURES = ['Vat_lieu_chinh', 'Khoi_luong_g', 'Tinh_trang', 'Muc_do_ban']
 st.set_page_config(page_title='Smart Waste | Nhóm 4', page_icon='♻️', layout='wide')
 st.markdown("""
 <style>
+button[kind="primary"] {
+    background-color: #166534 !important;
+    color: #ffffff !important;
+}
+
+button[kind="primary"] p {
+    color: #ffffff !important;
+}
+
+button[kind="primary"]:hover {
+    background-color: #14532d !important;
+}
+</style>
+""", unsafe_allow_html=True)
+st.markdown("""
+<style>
 /* Nền tổng thể */
 .stApp {
     background-color: #f7faf8;
@@ -95,7 +111,17 @@ if 'last_result' not in st.session_state:
 
 st.sidebar.title('♻️ SMART WASTE')
 st.sidebar.caption('Nhóm 4 • UNETI')
-page = st.sidebar.radio('Điều hướng', ['Trang chủ','Phân loại rác thải','Lịch sử và thống kê','Kết quả thực nghiệm','Bộ dữ liệu nghiên cứu'])
+page = st.sidebar.radio(
+    "Điều hướng",
+    [
+        "Trang chủ",
+        "Phân loại rác thải",
+        "Phân loại bằng hình ảnh",
+        "Lịch sử và thống kê",
+        "Kết quả thực nghiệm",
+        "Bộ dữ liệu nghiên cứu"
+    ]
+)
 st.sidebar.info('Dữ liệu mô phỏng. Kết quả chỉ mang tính hỗ trợ, cần xác nhận trước khi xử lý rác thực tế.')
 
 if page == 'Trang chủ':
@@ -139,7 +165,135 @@ elif page == 'Phân loại rác thải':
         else:
             st.write('Gợi ý: thu gom riêng chất thải sinh hoạt khác; chất thải nguy hại cần xử lý theo hướng dẫn riêng.')
         st.warning('Dự đoán có thể sai, nhất là vật phẩm giấy đã qua sử dụng. Hãy xác nhận nhóm rác trước khi xử lý.')
+elif page == "Phân loại bằng hình ảnh":
 
+    import json
+    import numpy as np
+    from PIL import Image, ImageOps
+
+    st.title("♻️ Nhận diện rác thải bằng hình ảnh")
+
+    st.write(
+        "Tải lên hình ảnh vật phẩm để hệ thống "
+        "MobileNetV2 hỗ trợ phân loại rác thải."
+    )
+
+    IMAGE_OUT = BASE / "ket_qua_hinh_anh"
+
+    @st.cache_resource
+    def load_image_model():
+        import tensorflow as tf
+
+        return tf.keras.models.load_model(
+            IMAGE_OUT / "mobilenet_rac_thai.keras",
+            compile=False
+        )
+
+    names = {
+        "Nhom_1_Tai_che":
+            "Nhóm 1 – Chất thải có khả năng tái sử dụng, tái chế",
+        "Nhom_2_Thuc_pham":
+            "Nhóm 2 – Chất thải thực phẩm",
+        "Nhom_3_Rac_khac":
+            "Nhóm 3 – Chất thải rắn sinh hoạt khác"
+    }
+
+    uploaded = st.file_uploader(
+        "Tải hình ảnh rác thải",
+        type=["jpg", "jpeg", "png"]
+    )
+
+    if uploaded is not None:
+
+        try:
+            image = ImageOps.exif_transpose(
+                Image.open(uploaded)
+            ).convert("RGB")
+
+            st.image(
+                image,
+                caption="Hình ảnh cần phân loại",
+                width=400
+            )
+
+            if st.button(
+                "Nhận diện rác thải",
+                type="primary"
+            ):
+                import tensorflow as tf
+
+                with st.spinner("Đang phân tích hình ảnh..."):
+
+                    image_model = load_image_model()
+
+                    with open(
+                        IMAGE_OUT / "class_names.json",
+                        encoding="utf-8"
+                    ) as f:
+                        class_names = json.load(f)
+
+                    arr = tf.image.resize(
+                        np.array(image),
+                        (224, 224)
+                    )
+
+                    arr = tf.expand_dims(arr, axis=0)
+
+                    probs = image_model.predict(
+                        arr,
+                        verbose=0
+                    )[0]
+
+                    index = int(np.argmax(probs))
+                    confidence = float(probs[index])
+
+                st.success(
+                    names[class_names[index]]
+                )
+
+                st.metric(
+                    "Điểm tin cậy dự đoán",
+                    f"{confidence:.2%}"
+                )
+
+                st.subheader("Xác suất theo từng nhóm")
+
+                for label, prob in zip(class_names, probs):
+                    st.write(
+                        f"{names[label]}: {prob:.2%}"
+                    )
+                    st.progress(float(prob))
+
+                if confidence < 0.70:
+                    st.warning(
+                        "Kết quả chưa đủ tin cậy. "
+                        "Vui lòng sử dụng ảnh rõ nét hơn."
+                    )
+
+                if index == 0:
+                    st.info(
+                        "Kiểm tra khả năng tái sử dụng "
+                        "hoặc tái chế trước khi thu gom."
+                    )
+
+                elif index == 1:
+                    st.info(
+                        "Thu gom riêng chất thải thực phẩm."
+                    )
+
+                else:
+                    st.info(
+                        "Thu gom theo hướng dẫn xử lý "
+                        "chất thải sinh hoạt khác."
+                    )
+
+        except Exception as e:
+            st.error(f"Không thể nhận diện hình ảnh: {e}")
+
+    st.caption(
+        "Mô hình đạt Accuracy 93,55% trên tập Test RealWaste. "
+        "Kết quả chỉ có tính chất hỗ trợ phân loại."
+    )
 elif page == 'Lịch sử và thống kê':
     st.title('Lịch sử và thống kê phân loại')
     if not st.session_state.history:
